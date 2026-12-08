@@ -56,11 +56,16 @@ skipped blanking out at first measurement
 2025 07 20
 0.2.2
 added 115us of light sensor compensation
+
+2026 12 08
+0.2.3
+fixed delay_us() underflow when the microsecond timer wraps around
+light sensor compensation no longer underflows on readings under 115us
 */
 
 uint8_t fw_version_major = 0;
 uint8_t fw_version_minor = 2;
-uint8_t fw_version_patch = 2;
+uint8_t fw_version_patch = 3;
 
 
 #define SHUTTER_STATE_IDLE 0
@@ -371,8 +376,8 @@ void print_ready(void)
 
 void delay_us(uint32_t delay)
 {
-  uint32_t end_time = micros() + delay;
-  while(micros() < end_time);
+  uint32_t start_time = micros();
+  while(micros() - start_time < delay);
 }
 
 uint8_t count_state(uint8_t state)
@@ -408,7 +413,10 @@ void print_results_all_sources(void)
   X  LS PC HS
   */
 
-  all_ssms[SSM_SOURCE_LIGHT_SENSOR].duration -= LIGHT_SENSOR_COMPENSATION_US;
+  if(all_ssms[SSM_SOURCE_LIGHT_SENSOR].duration > LIGHT_SENSOR_COMPENSATION_US)
+    all_ssms[SSM_SOURCE_LIGHT_SENSOR].duration -= LIGHT_SENSOR_COMPENSATION_US;
+  else
+    all_ssms[SSM_SOURCE_LIGHT_SENSOR].duration = 0;
 
   if(active_sources == 1) // 0001 hot shoe only
     print_single_result(oled_str_hotshoe, &all_ssms[SSM_SOURCE_HOTSHOE]);
